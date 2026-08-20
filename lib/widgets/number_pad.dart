@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../providers/game_provider.dart';
-import '../theme/app_theme.dart';
 
 /// 1×9 number input pad with Cinematic Noir styling and remaining count badges.
 class NumberPad extends StatelessWidget {
@@ -9,9 +8,20 @@ class NumberPad extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final game = context.watch<GameProvider>();
+    if (game.cells == null) return const SizedBox();
+    final size = game.gridSize;
+
     return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-      children: List.generate(9, (i) => _NumButton(number: i + 1)),
+      children: List.generate(
+        size,
+        (i) => Expanded(
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 2),
+            child: _NumButton(number: i + 1),
+          ),
+        ),
+      ),
     );
   }
 }
@@ -50,6 +60,7 @@ class _NumButtonState extends State<_NumButton>
   @override
   Widget build(BuildContext context) {
     final game = context.watch<GameProvider>();
+    if (game.cells == null) return const SizedBox();
 
     // Highlight the number if it matches selected cell's value
     final selVal = (game.selectedRow != null && game.selectedCol != null)
@@ -59,6 +70,9 @@ class _NumButtonState extends State<_NumButton>
 
     final remaining = game.remainingCount(widget.number);
     final isComplete = remaining == 0;
+
+    final palette = game.palette;
+    final scale = game.largeFontEnabled ? 1.2 : 1.0;
 
     return GestureDetector(
       onTapDown: isComplete
@@ -73,26 +87,25 @@ class _NumButtonState extends State<_NumButton>
         scale: _scale,
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 150),
-          width: 32,
-          height: 52,
+          height: 52 * scale,
           decoration: BoxDecoration(
             color: isComplete
                 ? Colors.transparent
                 : isActive
-                    ? AppColors.primary.withAlpha(30)
-                    : AppColors.cellBackground,
+                    ? palette.primary.withAlpha(30)
+                    : palette.cellBackground,
             borderRadius: BorderRadius.circular(6),
             border: Border.all(
               color: isComplete
                   ? Colors.transparent
                   : isActive
-                      ? AppColors.primary.withAlpha(80)
+                      ? palette.primary.withAlpha(80)
                       : Colors.transparent,
             ),
-            boxShadow: isActive && !isComplete
+            boxShadow: isActive && !isComplete && game.animationsEnabled
                 ? [
                     BoxShadow(
-                      color: AppColors.primary.withAlpha(40),
+                      color: palette.primary.withAlpha(40),
                       blurRadius: 10,
                     )
                   ]
@@ -105,12 +118,12 @@ class _NumButtonState extends State<_NumButton>
               Text(
                 '${widget.number}',
                 style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                      fontSize: 22,
+                      fontSize: 22 * (game.largeFontEnabled ? 1.15 : 1.0),
                       color: isComplete
-                          ? AppColors.outlineVariant
+                          ? palette.outlineVariant
                           : isActive
-                              ? AppColors.primary
-                              : AppColors.onSurface,
+                              ? palette.primary
+                              : palette.onSurface,
                     ),
               ),
               const SizedBox(height: 2),
@@ -118,14 +131,14 @@ class _NumButtonState extends State<_NumButton>
               Text(
                 isComplete ? '✓' : '$remaining',
                 style: TextStyle(
-                  fontSize: 9,
+                  fontSize: 9 * (game.largeFontEnabled ? 1.2 : 1.0),
                   fontWeight: FontWeight.w700,
                   letterSpacing: 0,
                   color: isComplete
-                      ? AppColors.outlineVariant
+                      ? palette.outlineVariant
                       : isActive
-                          ? AppColors.primary.withAlpha(200)
-                          : AppColors.onSurfaceVariant,
+                          ? palette.primary.withAlpha(200)
+                          : palette.onSurfaceVariant,
                 ),
               ),
             ],

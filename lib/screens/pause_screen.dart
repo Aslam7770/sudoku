@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../providers/game_provider.dart';
-import '../theme/app_theme.dart';
 
 /// Glassmorphic pause overlay — shown as a bottom sheet over the game.
 class PauseScreen extends StatelessWidget {
@@ -11,13 +10,16 @@ class PauseScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final game = context.watch<GameProvider>();
 
+    final palette = game.palette;
+    final scale = game.largeFontEnabled ? 1.15 : 1.0;
+
     return Container(
       decoration: BoxDecoration(
-        color: AppColors.surfaceContainer.withAlpha(220),
+        color: palette.surfaceContainer.withAlpha(220),
         borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
-        border: Border.all(color: AppColors.outlineVariant.withAlpha(60)),
+        border: Border.all(color: palette.outlineVariant.withAlpha(60)),
       ),
-      padding: const EdgeInsets.fromLTRB(24, 32, 24, 48),
+      padding: EdgeInsets.fromLTRB(24, 32, 24, 48 * scale),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -26,7 +28,7 @@ class PauseScreen extends StatelessWidget {
             width: 40,
             height: 3,
             decoration: BoxDecoration(
-              color: AppColors.outlineVariant,
+              color: palette.outlineVariant,
               borderRadius: BorderRadius.circular(4),
             ),
           ),
@@ -36,6 +38,8 @@ class PauseScreen extends StatelessWidget {
             'PAUSED',
             style: Theme.of(context).textTheme.headlineMedium?.copyWith(
                   letterSpacing: 6,
+                  color: palette.onSurface,
+                  fontSize: (Theme.of(context).textTheme.headlineMedium?.fontSize ?? 24) * scale,
                 ),
           ),
           const SizedBox(height: 40),
@@ -57,7 +61,7 @@ class PauseScreen extends StatelessWidget {
             },
           ),
           const SizedBox(height: 24),
-          Container(height: 1, color: AppColors.outlineVariant.withAlpha(60)),
+          Container(height: 1, color: palette.outlineVariant.withAlpha(60)),
           const SizedBox(height: 24),
           // Toggles
           _ToggleRow(
@@ -83,16 +87,16 @@ class PauseScreen extends StatelessWidget {
             child: Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                const Icon(Icons.exit_to_app_rounded,
-                    color: AppColors.onSurfaceVariant, size: 16),
+                Icon(Icons.exit_to_app_rounded,
+                    color: palette.onSurfaceVariant, size: 16 * scale),
                 const SizedBox(width: 8),
-                const Text(
+                Text(
                   'QUIT TO MENU',
                   style: TextStyle(
-                    fontSize: 11,
+                    fontSize: 11 * scale,
                     fontWeight: FontWeight.w600,
                     letterSpacing: 2,
-                    color: AppColors.onSurfaceVariant,
+                    color: palette.onSurfaceVariant,
                   ),
                 ),
               ],
@@ -126,6 +130,10 @@ class _PauseButtonState extends State<_PauseButton> {
 
   @override
   Widget build(BuildContext context) {
+    final game = context.watch<GameProvider>();
+    final palette = game.palette;
+    final scale = game.largeFontEnabled ? 1.15 : 1.0;
+
     return GestureDetector(
       onTapDown: (_) => setState(() => _pressed = true),
       onTapUp: (_) {
@@ -139,15 +147,15 @@ class _PauseButtonState extends State<_PauseButton> {
         padding: const EdgeInsets.symmetric(vertical: 16),
         decoration: BoxDecoration(
           color: _pressed
-              ? AppColors.primary
+              ? palette.primary
               : widget.isPrimary
-                  ? AppColors.surfaceContainerHigh
-                  : AppColors.surfaceContainer,
+                  ? palette.surfaceContainerHigh
+                  : palette.surfaceContainer,
           borderRadius: BorderRadius.circular(12),
-          boxShadow: widget.isPrimary && !_pressed
+          boxShadow: widget.isPrimary && !_pressed && game.animationsEnabled
               ? [
                   BoxShadow(
-                    color: AppColors.primary.withAlpha(30),
+                    color: palette.primary.withAlpha(30),
                     blurRadius: 20,
                   ),
                 ]
@@ -158,18 +166,18 @@ class _PauseButtonState extends State<_PauseButton> {
           children: [
             Icon(
               widget.icon,
-              size: 20,
-              color: _pressed ? AppColors.onPrimary : AppColors.onSurface,
+              size: 20 * scale,
+              color: _pressed ? palette.onPrimary : palette.onSurface,
             ),
             const SizedBox(width: 10),
             Text(
               widget.label,
               style: TextStyle(
                 fontFamily: 'Montserrat',
-                fontSize: 13,
+                fontSize: 13 * scale,
                 fontWeight: FontWeight.w600,
                 letterSpacing: widget.isPrimary ? 4 : 3,
-                color: _pressed ? AppColors.onPrimary : AppColors.onSurface,
+                color: _pressed ? palette.onPrimary : palette.onSurface,
               ),
             ),
           ],
@@ -194,18 +202,22 @@ class _ToggleRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final game = context.watch<GameProvider>();
+    final palette = game.palette;
+    final scale = game.largeFontEnabled ? 1.15 : 1.0;
+
     return Row(
       children: [
-        Icon(icon, color: AppColors.onSurfaceVariant, size: 20),
+        Icon(icon, color: palette.onSurfaceVariant, size: 20 * scale),
         const SizedBox(width: 12),
         Expanded(
           child: Text(
             label,
-            style: const TextStyle(
-              fontSize: 13,
+            style: TextStyle(
+              fontSize: 13 * scale,
               fontWeight: FontWeight.w600,
               letterSpacing: 2,
-              color: AppColors.onSurface,
+              color: palette.onSurface,
             ),
           ),
         ),
@@ -223,6 +235,9 @@ class _NoirSwitch extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final game = context.watch<GameProvider>();
+    final palette = game.palette;
+
     return GestureDetector(
       onTap: () => onChanged(!value),
       child: AnimatedContainer(
@@ -232,12 +247,12 @@ class _NoirSwitch extends StatelessWidget {
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(13),
           color: value
-              ? AppColors.primary.withAlpha(40)
-              : AppColors.surfaceContainerHighest,
+              ? palette.primary.withAlpha(40)
+              : palette.surfaceContainerHighest,
           border: Border.all(
             color: value
-                ? AppColors.primary.withAlpha(100)
-                : AppColors.outlineVariant,
+                ? palette.primary.withAlpha(100)
+                : palette.outlineVariant,
           ),
         ),
         child: AnimatedAlign(
@@ -250,11 +265,11 @@ class _NoirSwitch extends StatelessWidget {
             height: 18,
             decoration: BoxDecoration(
               shape: BoxShape.circle,
-              color: value ? AppColors.primary : AppColors.onSurfaceVariant,
-              boxShadow: value
+              color: value ? palette.primary : palette.onSurfaceVariant,
+              boxShadow: value && game.animationsEnabled
                   ? [
                       BoxShadow(
-                        color: AppColors.primary.withAlpha(120),
+                        color: palette.primary.withAlpha(120),
                         blurRadius: 10,
                       ),
                     ]

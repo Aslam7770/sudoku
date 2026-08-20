@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../providers/game_provider.dart';
-import '../theme/app_theme.dart';
 
 /// A single Sudoku cell widget with Cinematic Noir styling.
 class SudokuCellWidget extends StatelessWidget {
@@ -13,36 +12,41 @@ class SudokuCellWidget extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final game = context.watch<GameProvider>();
+    if (game.cells == null) return const SizedBox();
     final cell = game.cells![row][col];
     final isSelected = game.isCellSelected(row, col);
     final isHighlighted = game.isCellHighlighted(row, col);
     final isSameNum = game.isSameNumber(row, col);
     final isError = game.isCellError(row, col);
 
+    final palette = game.palette;
+
     Color bgColor;
     List<BoxShadow> shadows = [];
     Border? border;
 
     if (isSelected) {
-      bgColor = AppColors.cellActive;
-      shadows = [
-        const BoxShadow(
-          color: Color(0x4DFFFFFF),
-          blurRadius: 15,
-          spreadRadius: 1,
-        ),
-      ];
-      border = Border.all(color: AppColors.primary, width: 1);
+      bgColor = palette.cellActive;
+      shadows = game.animationsEnabled
+          ? [
+              BoxShadow(
+                color: palette.primary.withAlpha(80),
+                blurRadius: 15,
+                spreadRadius: 1,
+              ),
+            ]
+          : [];
+      border = Border.all(color: palette.primary, width: 1.5);
     } else if (isSameNum && cell.value != 0) {
-      bgColor = const Color(0xFF1E1E1E);
+      bgColor = palette.cellSameNumber;
     } else if (isHighlighted) {
-      bgColor = const Color(0xFF1A1A1A);
+      bgColor = palette.cellHighlight;
     } else {
-      bgColor = AppColors.cellBackground;
+      bgColor = palette.cellBackground;
     }
 
     if (isError) {
-      bgColor = const Color(0xFF2A1010);
+      bgColor = palette.error.withAlpha(30);
     }
 
     Widget content;
@@ -51,16 +55,16 @@ class SudokuCellWidget extends StatelessWidget {
         '${cell.value}',
         style: Theme.of(context).textTheme.titleLarge?.copyWith(
               color: isError
-                  ? const Color(0xFFFF6B6B)
+                  ? palette.error
                   : cell.isGiven
-                      ? AppColors.primary           // Given: pure white
+                      ? palette.primary
                       : isSelected
-                          ? AppColors.primary
-                          : const Color(0xFF8A9BB0), // User: muted blue-grey
+                          ? palette.primary
+                          : palette.userEntry,
               fontWeight: cell.isGiven
-                  ? FontWeight.w700  // Given: bold — clearly pre-filled
-                  : FontWeight.w300, // User: thin — clearly your input
-              fontSize: cell.isGiven ? 22 : 20,
+                  ? FontWeight.w700
+                  : FontWeight.w300,
+              fontSize: (cell.isGiven ? 22 : 20) * (game.largeFontEnabled ? 1.2 : 1.0),
             ),
       );
     } else if (cell.notes.isNotEmpty) {
@@ -90,6 +94,10 @@ class _NotesGrid extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final game = context.watch<GameProvider>();
+    final palette = game.palette;
+    final fontSize = (game.largeFontEnabled ? 10.0 : 8.0);
+
     return GridView.count(
       crossAxisCount: 3,
       shrinkWrap: true,
@@ -101,9 +109,9 @@ class _NotesGrid extends StatelessWidget {
           child: notes.contains(n)
               ? Text(
                   '$n',
-                  style: const TextStyle(
-                    fontSize: 8,
-                    color: AppColors.onSurfaceVariant,
+                  style: TextStyle(
+                    fontSize: fontSize,
+                    color: palette.onSurfaceVariant,
                     fontWeight: FontWeight.w600,
                   ),
                 )

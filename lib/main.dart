@@ -15,7 +15,7 @@ void main() {
     const SystemUiOverlayStyle(
       statusBarColor: Colors.transparent,
       statusBarIconBrightness: Brightness.light,
-      systemNavigationBarColor: AppColors.background,
+      systemNavigationBarColor: Color(0xFF131313),
     ),
   );
   runApp(const MinimalSudokuApp());
@@ -28,11 +28,19 @@ class MinimalSudokuApp extends StatelessWidget {
   Widget build(BuildContext context) {
     return ChangeNotifierProvider(
       create: (_) => GameProvider(),
-      child: MaterialApp(
-        title: 'Minimal Sudoku',
-        debugShowCheckedModeBanner: false,
-        theme: AppTheme.dark,
-        home: const MainMenuScreen(),
+      child: Consumer<GameProvider>(
+        builder: (context, game, child) {
+          return MaterialApp(
+            title: 'Minimal Sudoku',
+            debugShowCheckedModeBanner: false,
+            theme: AppTheme.buildTheme(
+              game.activeTheme,
+              isHighContrast: game.highContrastEnabled,
+              isLargeFont: game.largeFontEnabled,
+            ),
+            home: const MainMenuScreen(),
+          );
+        },
       ),
     );
   }

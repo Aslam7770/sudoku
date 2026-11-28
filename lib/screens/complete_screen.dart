@@ -1,4 +1,6 @@
+import 'dart:math' as math;
 import 'package:flutter/material.dart';
+import 'package:flutter/scheduler.dart';
 import 'package:provider/provider.dart';
 import '../providers/game_provider.dart';
 import '../models/sudoku_puzzle.dart';
@@ -13,11 +15,40 @@ class CompleteScreen extends StatefulWidget {
   State<CompleteScreen> createState() => _CompleteScreenState();
 }
 
+class _CompleteCompleteParticle {
+  double x;
+  double y;
+  double vx;
+  double vy;
+  double size;
+  double alpha;
+  final Color color;
+
+  _CompleteCompleteParticle({
+    required this.x,
+    required this.y,
+    required this.vx,
+    required this.vy,
+    required this.size,
+    required this.alpha,
+    required this.color,
+  });
+
+  void update() {
+    x += vx;
+    y += vy;
+    vy += 0.15; // Gravity
+    alpha = (alpha - 0.02).clamp(0.0, 1.0);
+  }
+}
+
 class _CompleteScreenState extends State<CompleteScreen>
     with SingleTickerProviderStateMixin {
   late AnimationController _ctrl;
   late Animation<double> _fadeIn;
   late Animation<double> _scaleIn;
+  late Ticker _ticker;
+  final List<_CompleteCompleteParticle> _particles = [];
 
   @override
   void initState() {
@@ -33,151 +64,243 @@ class _CompleteScreenState extends State<CompleteScreen>
       CurvedAnimation(parent: _ctrl, curve: Curves.easeOutCubic),
     );
     _ctrl.forward();
+
+    _ticker = createTicker((elapsed) {
+      if (!mounted) return;
+      setState(() {
+        for (final p in _particles) {
+          p.update();
+        }
+        _particles.removeWhere((p) => p.alpha <= 0);
+      });
+    });
+
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) {
+        final game = context.read<GameProvider>();
+        if (game.animationsEnabled) {
+          _spawnParticles(MediaQuery.of(context).size);
+          _ticker.start();
+        }
+      }
+    });
+  }
+
+  void _spawnParticles(Size screenSize) {
+    final rand = math.Random();
+    final game = context.read<GameProvider>();
+    final palette = game.palette;
+    final centerX = screenSize.width / 2;
+    final centerY = screenSize.height / 3;
+
+    final particleColors = [
+      palette.primary,
+      palette.userEntry,
+      palette.onSurfaceVariant,
+    ];
+
+    for (int i = 0; i < 35; i++) {
+      final angle = rand.nextDouble() * 2 * math.pi;
+      final speed = rand.nextDouble() * 4 + 2;
+      _particles.add(
+        _CompleteCompleteParticle(
+          x: centerX,
+          y: centerY,
+          vx: math.cos(angle) * speed,
+          vy: math.sin(angle) * speed - 3.0,
+          size: rand.nextDouble() * 5 + 3,
+          alpha: 1.0,
+          color: particleColors[rand.nextInt(particleColors.length)],
+        ),
+      );
+    }
   }
 
   @override
   void dispose() {
     _ctrl.dispose();
+    _ticker.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    final game = context.read<GameProvider>();
+    final game = context.watch<GameProvider>();
+    final palette = game.palette;
+    final scale = game.largeFontEnabled ? 1.15 : 1.0;
+    final isFailure = game.timedOut;
 
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: palette.background,
       body: SafeArea(
-        child: FadeTransition(
-          opacity: _fadeIn,
-          child: ScaleTransition(
-            scale: _scaleIn,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 32),
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  const Spacer(flex: 2),
-                  // ── Title ───────────────────────────────────────────
-                  _glowText(context, 'PUZZLE'),
-                  _glowText(context, 'COMPLETE!'),
-                  const SizedBox(height: 12),
-                  const Text(
-                    'GREAT JOB!',
-                    style: TextStyle(
-                      fontSize: 11,
-                      letterSpacing: 4,
-                      color: AppColors.onSurfaceVariant,
-                    ),
+        child: Stack(
+          children: [
+            // Particle layer
+            if (!isFailure && game.animationsEnabled && _particles.isNotEmpty)
+              Positioned.fill(
+                child: IgnorePointer(
+                  child: CustomPaint(
+                    painter: _ParticlePainter(particles: _particles),
                   ),
-                  const SizedBox(height: 48),
-                  // ── Time Stats ──────────────────────────────────────
-                  _TimeRow(
-                    label: 'TIME',
-                    value: game.timerLabel,
-                    isLarge: true,
-                  ),
-                  const SizedBox(height: 12),
-                  if (game.puzzle != null &&
-                      game.bestTimes[game.puzzle!.difficulty] != null)
-                    _TimeRow(
-                      label: 'BEST TIME',
-                      value: _fmt(
-                          game.bestTimes[game.puzzle!.difficulty]!),
-                      isLarge: false,
-                    ),
-                  const SizedBox(height: 48),
-                  // ── Achievements ─────────────────────────────────────
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                ),
+              ),
+            FadeTransition(
+              opacity: _fadeIn,
+              child: ScaleTransition(
+                scale: _scaleIn,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 32),
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      if (game.isNewRecord)
-                        _Achievement(
-                          icon: Icons.star_rounded,
-                          label: 'NEW\nRECORD!',
-                          active: true,
-                        ),
-                      _Achievement(
-                        icon: Icons.calendar_today_rounded,
-                        label: 'DAILY\nSTREAK +1',
-                        active: true,
-                      ),
-                      _Achievement(
-                        icon: Icons.emoji_events_rounded,
-                        label: '${game.totalSolved}\nSOLVED!',
-                        active: false,
-                      ),
-                    ],
-                  ),
-                  const Spacer(flex: 2),
-                  Container(
-                    height: 1,
-                    color: AppColors.outlineVariant.withAlpha(60),
-                  ),
-                  const SizedBox(height: 24),
-                  // ── Buttons ──────────────────────────────────────────
-                  Row(
-                    children: [
-                      Expanded(
-                        child: _CompleteButton(
-                          label: 'HOME',
-                          isPrimary: false,
-                          onTap: () {
-                            Navigator.of(context).pushAndRemoveUntil(
-                              MaterialPageRoute(
-                                  builder: (_) => const MainMenuScreen()),
-                              (r) => false,
-                            );
-                          },
+                      const Spacer(flex: 2),
+                      // ── Title ───────────────────────────────────────────
+                      if (isFailure) ...[
+                        _glowText(context, 'CHALLENGE', palette, game.animationsEnabled),
+                        _glowText(context, 'FAILED', palette, game.animationsEnabled),
+                      ] else ...[
+                        _glowText(context, 'PUZZLE', palette, game.animationsEnabled),
+                        _glowText(context, 'COMPLETE!', palette, game.animationsEnabled),
+                      ],
+                      const SizedBox(height: 12),
+                      Text(
+                        isFailure ? 'TIME EXPIRED!' : 'GREAT JOB!',
+                        style: TextStyle(
+                          fontSize: 11 * scale,
+                          letterSpacing: 4,
+                          color: palette.onSurfaceVariant,
                         ),
                       ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: _CompleteButton(
-                          label: 'NEXT PUZZLE',
-                          isPrimary: true,
-                          onTap: () {
-                            game.startGame(
-                                game.puzzle?.difficulty ?? Difficulty.easy);
-                            Navigator.of(context).pushReplacement(
-                              PageRouteBuilder(
-                                pageBuilder: (_, anim, _) =>
-                                    const GameScreen(),
-                                transitionsBuilder: (_, anim, _, child) =>
-                                    FadeTransition(
-                                        opacity: anim, child: child),
-                                transitionDuration:
-                                    const Duration(milliseconds: 150),
+                      const SizedBox(height: 48),
+                      // ── Time Stats ──────────────────────────────────────
+                      _TimeRow(
+                        label: isFailure ? 'STATUS' : 'TIME',
+                        value: isFailure ? '00:00' : game.timerLabel,
+                        isLarge: true,
+                      ),
+                      const SizedBox(height: 12),
+                      if (!isFailure && game.puzzle != null &&
+                          game.bestTimes[game.puzzle!.difficulty] != null)
+                        _TimeRow(
+                          label: 'BEST TIME',
+                          value: _fmt(
+                              game.bestTimes[game.puzzle!.difficulty]!),
+                          isLarge: false,
+                        ),
+                      const SizedBox(height: 48),
+                      // ── Achievements / Fail Message ──────────────────────
+                      if (isFailure)
+                        Text(
+                          'TRY AGAIN TO BEAT THE CLOCK AND UNLOCK ACHIEVEMENT BADGES.',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            fontSize: 10 * scale,
+                            color: palette.onSurfaceVariant,
+                            letterSpacing: 1.2,
+                            height: 1.5,
+                          ),
+                        )
+                      else
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                          children: [
+                            if (game.isNewRecord)
+                              _Achievement(
+                                icon: Icons.star_rounded,
+                                label: 'NEW\nRECORD!',
+                                active: true,
                               ),
-                            );
-                          },
+                            _Achievement(
+                              icon: Icons.calendar_today_rounded,
+                              label: 'DAILY\nSTREAK +1',
+                              active: true,
+                            ),
+                            _Achievement(
+                              icon: Icons.emoji_events_rounded,
+                              label: '${game.totalSolved}\nSOLVED!',
+                              active: false,
+                            ),
+                          ],
                         ),
+                      const Spacer(flex: 2),
+                      Container(
+                        height: 1,
+                        color: palette.outlineVariant.withAlpha(60),
                       ),
+                      const SizedBox(height: 24),
+                      // ── Buttons ──────────────────────────────────────────
+                      Row(
+                        children: [
+                          Expanded(
+                            child: _CompleteButton(
+                              label: 'HOME',
+                              isPrimary: false,
+                              onTap: () {
+                                Navigator.of(context).pushAndRemoveUntil(
+                                  MaterialPageRoute(
+                                      builder: (_) => const MainMenuScreen()),
+                                  (r) => false,
+                                );
+                              },
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: _CompleteButton(
+                              label: isFailure ? 'RETRY' : 'NEXT PUZZLE',
+                              isPrimary: true,
+                              onTap: () {
+                                game.startGame(
+                                  game.puzzle?.difficulty ?? Difficulty.easy,
+                                  variant: game.activeVariant,
+                                  challengeMode: game.activeChallengeMode,
+                                );
+                                Navigator.of(context).pushReplacement(
+                                  PageRouteBuilder(
+                                    pageBuilder: (_, anim, _) =>
+                                        const GameScreen(),
+                                    transitionsBuilder: (_, anim, _, child) =>
+                                        FadeTransition(
+                                            opacity: anim, child: child),
+                                    transitionDuration:
+                                        const Duration(milliseconds: 150),
+                                  ),
+                                );
+                              },
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 32),
                     ],
                   ),
-                  const SizedBox(height: 32),
-                ],
+                ),
               ),
             ),
-          ),
+          ],
         ),
       ),
     );
   }
 
-  Widget _glowText(BuildContext context, String text) {
+  Widget _glowText(BuildContext context, String text, ThemePalette palette, bool animationEnabled) {
+    final game = context.watch<GameProvider>();
+    final scale = game.largeFontEnabled ? 1.15 : 1.0;
+
     return Text(
       text,
       style: Theme.of(context).textTheme.displayLarge?.copyWith(
-            fontSize: 32,
+            fontSize: 32 * scale,
             letterSpacing: 6,
-            color: AppColors.primary,
-            shadows: [
-              Shadow(
-                color: AppColors.primary.withAlpha(120),
-                blurRadius: 20,
-              ),
-            ],
+            color: palette.primary,
+            shadows: animationEnabled
+                ? [
+                    Shadow(
+                      color: palette.primary.withAlpha(120),
+                      blurRadius: 20,
+                    ),
+                  ]
+                : [],
           ),
     );
   }
@@ -202,6 +325,10 @@ class _TimeRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final game = context.watch<GameProvider>();
+    final palette = game.palette;
+    final scale = game.largeFontEnabled ? 1.15 : 1.0;
+
     return Row(
       mainAxisAlignment: MainAxisAlignment.center,
       crossAxisAlignment: CrossAxisAlignment.baseline,
@@ -209,20 +336,20 @@ class _TimeRow extends StatelessWidget {
       children: [
         Text(
           '$label:  ',
-          style: const TextStyle(
-            fontSize: 10,
+          style: TextStyle(
+            fontSize: 10 * scale,
             letterSpacing: 3,
-            color: AppColors.onSurfaceVariant,
+            color: palette.onSurfaceVariant,
           ),
         ),
         Text(
           value,
           style: TextStyle(
             fontFamily: 'Montserrat',
-            fontSize: isLarge ? 36 : 22,
+            fontSize: (isLarge ? 36.0 : 22.0) * scale,
             fontWeight: FontWeight.w500,
             letterSpacing: 3,
-            color: AppColors.primary,
+            color: palette.primary,
           ),
         ),
       ],
@@ -243,20 +370,24 @@ class _Achievement extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final game = context.watch<GameProvider>();
+    final palette = game.palette;
+    final scale = game.largeFontEnabled ? 1.15 : 1.0;
+
     return Column(
       children: [
         Container(
-          width: 52,
-          height: 52,
+          width: 52 * scale,
+          height: 52 * scale,
           decoration: BoxDecoration(
             shape: BoxShape.circle,
             color: active
-                ? AppColors.surfaceContainerHigh
-                : AppColors.cellBackground,
-            boxShadow: active
+                ? palette.surfaceContainerHigh
+                : palette.cellBackground,
+            boxShadow: active && game.animationsEnabled
                 ? [
                     BoxShadow(
-                      color: AppColors.primary.withAlpha(60),
+                      color: palette.primary.withAlpha(60),
                       blurRadius: 15,
                     ),
                   ]
@@ -264,8 +395,8 @@ class _Achievement extends StatelessWidget {
           ),
           child: Icon(
             icon,
-            color: active ? AppColors.primary : AppColors.onSurfaceVariant,
-            size: 26,
+            color: active ? palette.primary : palette.onSurfaceVariant,
+            size: 26 * scale,
           ),
         ),
         const SizedBox(height: 8),
@@ -273,11 +404,11 @@ class _Achievement extends StatelessWidget {
           label,
           textAlign: TextAlign.center,
           style: TextStyle(
-            fontSize: 9,
+            fontSize: 9 * scale,
             letterSpacing: 1.5,
             height: 1.6,
             color:
-                active ? AppColors.onSurface : AppColors.onSurfaceVariant,
+                active ? palette.onSurface : palette.onSurfaceVariant,
           ),
         ),
       ],
@@ -305,6 +436,10 @@ class _CompleteButtonState extends State<_CompleteButton> {
 
   @override
   Widget build(BuildContext context) {
+    final game = context.watch<GameProvider>();
+    final palette = game.palette;
+    final scale = game.largeFontEnabled ? 1.15 : 1.0;
+
     return GestureDetector(
       onTapDown: (_) => setState(() => _pressed = true),
       onTapUp: (_) {
@@ -317,20 +452,20 @@ class _CompleteButtonState extends State<_CompleteButton> {
         padding: const EdgeInsets.symmetric(vertical: 16),
         decoration: BoxDecoration(
           color: _pressed
-              ? AppColors.primary
+              ? palette.primary
               : widget.isPrimary
-                  ? AppColors.surfaceContainerHigh
-                  : AppColors.cellBackground,
+                  ? palette.surfaceContainerHigh
+                  : palette.cellBackground,
           borderRadius: BorderRadius.circular(12),
           border: Border.all(
             color: widget.isPrimary && !_pressed
-                ? AppColors.primary.withAlpha(60)
+                ? palette.primary.withAlpha(60)
                 : Colors.transparent,
           ),
-          boxShadow: widget.isPrimary && !_pressed
+          boxShadow: widget.isPrimary && !_pressed && game.animationsEnabled
               ? [
                   BoxShadow(
-                    color: AppColors.primary.withAlpha(40),
+                    color: palette.primary.withAlpha(40),
                     blurRadius: 20,
                   ),
                 ]
@@ -341,14 +476,33 @@ class _CompleteButtonState extends State<_CompleteButton> {
             widget.label,
             style: TextStyle(
               fontFamily: 'Montserrat',
-              fontSize: 11,
+              fontSize: 11 * scale,
               fontWeight: FontWeight.w600,
               letterSpacing: 2,
-              color: _pressed ? AppColors.onPrimary : AppColors.onSurface,
+              color: _pressed ? palette.onPrimary : palette.onSurface,
             ),
           ),
         ),
       ),
     );
   }
+}
+
+class _ParticlePainter extends CustomPainter {
+  final List<_CompleteCompleteParticle> particles;
+
+  _ParticlePainter({required this.particles});
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    for (final p in particles) {
+      final paint = Paint()
+        ..color = p.color.withAlpha((p.alpha * 255).toInt())
+        ..style = PaintingStyle.fill;
+      canvas.drawCircle(Offset(p.x, p.y), p.size, paint);
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _ParticlePainter oldDelegate) => true;
 }

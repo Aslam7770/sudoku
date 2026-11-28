@@ -29,7 +29,10 @@ extension DifficultyLabel on Difficulty {
   }
 }
 
-/// Represents a single cell on the 9x9 grid.
+enum SudokuVariant { standard, mini, diagonal }
+enum ChallengeMode { standard, timed, noHints }
+
+/// Represents a single cell on the grid.
 class SudokuCell {
   final int value;       // 0 = empty
   final bool isGiven;   // pre-filled by puzzle
@@ -52,19 +55,24 @@ class SudokuCell {
 
 /// Represents a complete Sudoku puzzle with the solution.
 class SudokuPuzzle {
-  final List<List<SudokuCell>> cells; // 9x9
-  final List<List<int>> solution;      // 9x9 solved values
+  final List<List<SudokuCell>> cells;
+  final List<List<int>> solution;
   final Difficulty difficulty;
+  final SudokuVariant variant;
+  final ChallengeMode challengeMode;
 
   const SudokuPuzzle({
     required this.cells,
     required this.solution,
     required this.difficulty,
+    this.variant = SudokuVariant.standard,
+    this.challengeMode = ChallengeMode.standard,
   });
 
   bool isComplete() {
-    for (int r = 0; r < 9; r++) {
-      for (int c = 0; c < 9; c++) {
+    final size = variant == SudokuVariant.mini ? 4 : 9;
+    for (int r = 0; r < size; r++) {
+      for (int c = 0; c < size; c++) {
         if (cells[r][c].value != solution[r][c]) return false;
       }
     }

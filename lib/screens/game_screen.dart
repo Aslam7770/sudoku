@@ -20,11 +20,29 @@ class _GameScreenState extends State<GameScreen> {
   Widget build(BuildContext context) {
     final game = context.watch<GameProvider>();
 
-    if (game.puzzle == null || game.cells == null) {
+    if (game.isGenerating || game.puzzle == null || game.cells == null) {
       return Scaffold(
         backgroundColor: game.palette.background,
-        body: const Center(
-          child: CircularProgressIndicator(),
+        body: Center(
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              CircularProgressIndicator(
+                valueColor: AlwaysStoppedAnimation<Color>(game.palette.primary),
+              ),
+              const SizedBox(height: 20),
+              Text(
+                'INVESTIGATING PUZZLE...',
+                style: TextStyle(
+                  fontFamily: 'Montserrat',
+                  fontSize: 10,
+                  fontWeight: FontWeight.w700,
+                  letterSpacing: 2.0,
+                  color: game.palette.onSurfaceVariant,
+                ),
+              ),
+            ],
+          ),
         ),
       );
     }
@@ -85,7 +103,7 @@ class _GameScreenState extends State<GameScreen> {
                 // ── Action Bar ───────────────────────────────────────────
                 const ActionBar(),
                 const SizedBox(height: 16),
-                if (!game.isSubscribed) const _MockAdBanner(),
+                const _MockAdBanner(),
               ],
             ),
           ),

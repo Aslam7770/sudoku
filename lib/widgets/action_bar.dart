@@ -11,15 +11,10 @@ class ActionBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final game = context.watch<GameProvider>();
-    final isSubscribed = game.isSubscribed;
-    final hasHints = game.hintsRemaining > 0 || isSubscribed;
+    final hasHints = game.hintsRemaining > 0;
 
-    final hintLabel = isSubscribed
-        ? 'HINT ∞'
-        : (game.hintsRemaining > 0
-            ? 'HINT ${game.hintsRemaining}'
-            : 'AD HINT');
-    final hintIcon = (game.hintsRemaining > 0 || isSubscribed)
+    final hintLabel = hasHints ? 'HINT ${game.hintsRemaining}' : 'WATCH AD';
+    final hintIcon = hasHints
         ? Icons.lightbulb_outline_rounded
         : Icons.video_collection_outlined;
 

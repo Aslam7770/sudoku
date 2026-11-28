@@ -119,6 +119,11 @@ class _DiffBtnState extends State<_DiffBtn> {
       onTapDown: (_) => setState(() => _pressed = true),
       onTapUp: (_) {
         setState(() => _pressed = false);
+        game.startGame(
+          widget.difficulty,
+          variant: game.activeVariant,
+          challengeMode: game.activeChallengeMode,
+        );
         _showGameSetupSheet(context, widget.difficulty);
       },
       onTapCancel: () => setState(() => _pressed = false),
@@ -260,25 +265,21 @@ class _DiffBtnState extends State<_DiffBtn> {
                       icon: Icons.explore_rounded,
                       isActive: gameLocal.activeVariant == SudokuVariant.diagonal,
                       onTap: () {
-                        if (isDiagonalUnlocked || gameLocal.isSubscribed) {
+                        if (isDiagonalUnlocked) {
                           gameLocal.startGame(difficulty, variant: SudokuVariant.diagonal, challengeMode: gameLocal.activeChallengeMode);
                           setModalState(() {});
                         } else {
-                          _showMockCheckoutSheet(
-                            context: context,
-                            title: 'INSPECTOR SUBSCRIPTION',
-                            description: 'Solve 2 puzzles to unlock, or subscribe to the Inspector Tier to unlock Diagonal mode instantly, enjoy infinite hints, and remove all ads!',
-                            price: '\$1.99/mo',
-                            onPurchase: () {
-                              gameLocal.purchaseSubscription();
-                              setModalState(() {});
-                            },
-                            palette: paletteLocal,
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(
+                              content: const Text('Solve 2 puzzles to unlock Diagonal mode!'),
+                              backgroundColor: paletteLocal.surfaceContainer,
+                              behavior: SnackBarBehavior.floating,
+                            ),
                           );
                         }
                       },
                       palette: paletteLocal,
-                      enabled: isDiagonalUnlocked || gameLocal.isSubscribed,
+                      enabled: isDiagonalUnlocked,
                     ),
                   ],
                 ),
@@ -700,20 +701,16 @@ class _SecondaryActions extends StatelessWidget {
                           gameLocal.selectTheme(t);
                           setModalState(() {});
                         } else {
-                          String text = '';
-                          if (t == GameTheme.sepiaNoir) text = 'Solve 1 puzzle to unlock Sepia';
-                          if (t == GameTheme.neonNoir) text = 'Solve 3 puzzles to unlock Neon';
-                          if (t == GameTheme.gradientNoir) text = 'Solve 5 puzzles to unlock Gradient';
-                          _showMockCheckoutSheet(
-                            context: context,
-                            title: 'PREMIUM THEME PACK',
-                            description: '$text. Unlock the Premium Bundle today to get instant access to Sepia, Neon, and Gradient themes immediately!',
-                            price: '\$0.99',
-                            onPurchase: () {
-                              gameLocal.purchasePremium();
-                              setModalState(() {});
-                            },
-                            palette: paletteLocal,
+                          String text = 'Solve more puzzles to unlock this theme!';
+                          if (t == GameTheme.sepiaNoir) text = 'Solve 1 puzzle to unlock Sepia Noir';
+                          if (t == GameTheme.neonNoir) text = 'Solve 3 puzzles to unlock Neon Noir';
+                          if (t == GameTheme.gradientNoir) text = 'Solve 5 puzzles to unlock Gradient Noir';
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(
+                              content: Text(text),
+                              backgroundColor: paletteLocal.surfaceContainer,
+                              behavior: SnackBarBehavior.floating,
+                            ),
                           );
                         }
                       },
@@ -795,23 +792,6 @@ class _SecondaryActions extends StatelessWidget {
                   value: gameLocal.animationsEnabled,
                   onChanged: (val) {
                     gameLocal.toggleAnimations();
-                    setModalState(() {});
-                  },
-                ),
-                const SizedBox(height: 16),
-                _SettingToggle(
-                  icon: Icons.workspace_premium_rounded,
-                  title: 'INSPECTOR SUBSCRIBER',
-                  subtitle: gameLocal.isSubscribed
-                      ? 'Active (Tap to Cancel)'
-                      : 'Mock subscribe to unlock premium items',
-                  value: gameLocal.isSubscribed,
-                  onChanged: (val) {
-                    if (val) {
-                      gameLocal.purchaseSubscription();
-                    } else {
-                      gameLocal.cancelSubscription();
-                    }
                     setModalState(() {});
                   },
                 ),
@@ -1295,113 +1275,4 @@ class _Footer extends StatelessWidget {
   }
 }
 
-void _showMockCheckoutSheet({
-  required BuildContext context,
-  required String title,
-  required String description,
-  required String price,
-  required VoidCallback onPurchase,
-  required ThemePalette palette,
-}) {
-  showModalBottomSheet(
-    context: context,
-    backgroundColor: palette.surfaceContainer,
-    shape: const RoundedRectangleBorder(
-      borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-    ),
-    builder: (ctx) => Padding(
-      padding: const EdgeInsets.all(32),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Container(
-            width: 40,
-            height: 3,
-            decoration: BoxDecoration(
-              color: palette.outlineVariant,
-              borderRadius: BorderRadius.circular(4),
-            ),
-          ),
-          const SizedBox(height: 24),
-          Text(
-            title,
-            textAlign: TextAlign.center,
-            style: TextStyle(
-              fontFamily: 'Montserrat',
-              fontSize: 16,
-              fontWeight: FontWeight.w700,
-              letterSpacing: 2,
-              color: palette.onSurface,
-            ),
-          ),
-          const SizedBox(height: 16),
-          Text(
-            description,
-            textAlign: TextAlign.center,
-            style: TextStyle(
-              fontSize: 11,
-              color: palette.onSurfaceVariant,
-              height: 1.5,
-            ),
-          ),
-          const SizedBox(height: 32),
-          // Purchase button
-          GestureDetector(
-            onTap: () {
-              onPurchase();
-              Navigator.of(ctx).pop();
-              ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(
-                  content: Row(
-                    children: [
-                      Icon(Icons.check_circle_outline_rounded, color: palette.primary),
-                      const SizedBox(width: 12),
-                      const Text('Purchase Successful! Upgrade active.'),
-                    ],
-                  ),
-                  backgroundColor: palette.surfaceContainerHigh,
-                ),
-              );
-            },
-            child: Container(
-              width: double.infinity,
-              padding: const EdgeInsets.symmetric(vertical: 16),
-              decoration: BoxDecoration(
-                color: palette.primary,
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: Center(
-                child: Text(
-                  'UPGRADE NOW — $price',
-                  style: TextStyle(
-                    fontFamily: 'Montserrat',
-                    fontSize: 11,
-                    fontWeight: FontWeight.w700,
-                    letterSpacing: 2,
-                    color: palette.onPrimary,
-                  ),
-                ),
-              ),
-            ),
-          ),
-          const SizedBox(height: 12),
-          GestureDetector(
-            onTap: () => Navigator.of(ctx).pop(),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: 8),
-              child: Text(
-                'CANCEL',
-                style: TextStyle(
-                  fontSize: 10,
-                  fontWeight: FontWeight.w600,
-                  letterSpacing: 2,
-                  color: palette.outlineVariant,
-                ),
-              ),
-            ),
-          ),
-        ],
-      ),
-    ),
-  );
-}
+
